@@ -1,0 +1,30 @@
+{
+  "name": "ממיר וואטסאפ ל-PDF",
+  "short_name": "וואטסאפ ל-PDF",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#efeae2",
+  "theme_color": "#008069",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/314/314369.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "files": [
+        {
+          "name": "file",
+          "accept": ["application/zip", "application/x-zip-compressed"]
+        }
+      ]
+    }
+  }
+}
