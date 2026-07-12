@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+    <meta charset="UTF-8">
+    <title>ממיר שיחת וואטסאפ מ-ZIP</title>
+    <!-- הוספת ספריית JSZip לפתיחת קבצים דחוסים בדפדפן -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        :root { --bg-color: #efeae2; --msg-me: #d9fdd3; --msg-other: #ffffff; --text-main: #111b21; --text-time: #667781; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg-color); margin: 0; padding: 20px; color: var(--text-main); }
+        .controls-container { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; max-width: 800px; margin-left: auto; margin-right: auto; }
+        #chat-container { max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+        
+        .message { max-width: 75%; padding: 8px 12px; border-radius: 10px; position: relative; line-height: 1.5; box-shadow: 0 1px 2px rgba(0,0,0,0.1); word-wrap: break-word; page-break-inside: avoid; break-inside: avoid; }
+        .msg-me { align-self: flex-end; background-color: var(--msg-me); border-top-left-radius: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+        .msg-other { align-self: flex-start; background-color: var(--msg-other); border-top-right-radius: 0; }
+        
+        .sender { font-weight: bold; font-size: 0.85em; margin-bottom: 4px; color: #128c7e; }
+        .time { font-size: 0.7em; color: var(--text-time); display: block; text-align: left; margin-top: 4px; }
+        .media-attachment { max-width: 100%; max-height: 400px; border-radius: 8px; margin-top: 5px; display: block; page-break-inside: avoid; break-inside: avoid; }
+        
+        .filters { display: flex; flex-wrap: wrap; gap: 15px; align-items: center; margin-bottom: 15px; }
+        button { cursor: pointer; background-color: #008069; color: white; border: none; border-radius: 5px; padding: 10px 20px; font-weight: bold; }
+        
+        #loading { display: none; color: #008069; font-weight: bold; margin-top: 10px; }
+
+        @media print { 
+            .controls-container { display: none !important; } 
+            #printFooter { display: block; position: fixed; bottom: 0; width: 100%; text-align: center; font-weight: bold; padding: 15px 0; border-top: 1px solid #ccc; background: white; } 
+        }
+    </style>
+</head>
+<body>
+
+<div class="controls-container">
+    <h2>ממיר שיחת וואטסאפ (תומך בקובץ ZIP)</h2>
+    <p>אנא בחר את קובץ ה-ZIP שייצאת מוואטסאפ (המערכת מפענחת הכל במחשב שלך ללא העלאה לשרת).</p>
+    <input type="file" id="fileInput" accept=".zip">
+    <div id="loading">טוען קבצים ומפענח, אנא המתן...</div>
+    
+    <div id="settings" style="display:none; margin-top: 20px;">
+        <div class="filters">
+            <label>השם שלך:</label><select id="myName" onchange="renderChat()"></select>
+        </div>
+        <div class="filters">
+            <label>שם נמען (אופציונלי):</label><input type="text" id="otherAlias" oninput="renderChat()">
+        </div>
+        <div class="filters">
+            <label>טלפון (אופציונלי):</label><input type="text" id="otherPhone" oninput="renderChat()">
+        </div>
+        <div class="filters">
+            <label>מתאריך:</label><input type="date" id="startDate" onchange="renderChat()">
+            <label>עד תאריך:</label><input type="date" id="endDate" onchange="renderChat()">
+            <button onclick="window.print()">🖨️ שמור כ-PDF</button>
+        </div>
+    </div>
+</div>
+
+<div id="printFooter"></div>
+<div id="chat-container"></div>
+
+<script>
+    let parsedMessages = [], mediaUrls = {};
+
+    document.getElementById('fileInput').addEventListener('change', async e => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        document.getElementById('loading').style.display = 'block';
+        document.getElementById('settings').style.display = 'none';
+        
+        try {
+            const zip = await JSZip.loadAsync(file);
+            let textContent = "";
+            parsedMessages = [];
+            mediaUrls = {};
+
+            // מעבר על כל הקבצים בתוך ה-ZIP
+            const fileNames = Object.keys(zip.files);
+            for (let i = 0; i < fileNames.length; i++) {
+                const filename = fileNames[i];
+                const zipEntry = zip.files[filename];
+                
+                if (zipEntry.dir) continue; // דילוג על תיקיות
+
+                if (filename.endsWith('.txt')) {
+                    // קריאת הטקסט
+                    textContent = await zipEntry.async("string");
+                } else {
+                    // יצירת URL מקומי למדיה
+                    const blob = await zipEntry.async("blob");
+                    // הסרת שמות תיקיות אם ישנן כדי שההתאמה לשם הקובץ בטקסט תעבוד
+                    const cleanName = filename.split('/').pop(); 
+                    mediaUrls[cleanName] = URL.createObjectURL(blob);
+                }
+            }
+
+            if (textContent) {
+                processChatText(textContent);
+            } else {
+                alert("לא נמצא קובץ טקסט בתוך ה-ZIP.");
+            }
+        } catch (err) {
+            console.error(err);
+            alert("אירעה שגיאה בקריאת קובץ ה-ZIP. אנא ודא שזהו קובץ תקין.");
+        } finally {
+            document.getElementById('loading').style.display = 'none';
+        }
+    });
+
+    function processChatText(text) {
+        // ניקוי תווים בלתי נראים ושבירת שורות
+        const lines = text.replace(/[\uFEFF\r]/g, '').split('\n');
+        parsedMessages = [];
+        let current = null;
+        
+        // Regex מעוגן להתחלת שורה למניעת שגיאות. תומך גם בתווי כיווניות של וואטסאפ
+        const regex = /^[\u200E\u200F\s]*(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})[,\s]+(\d{1,2}:\d{2}).*?-\s*(.*?):\s+(.*)$/i;
+        
+        lines.forEach(line => {
+            const match = line.match(regex);
+            if (match) {
+                if (current) parsedMessages.push(current);
+                
+                let [d, m, y] = match[1].split(/[./-]/).map(Number);
+                if (y < 100) y += 2000;
+                let dateObj = (m > 12) ? new Date(y, d-1, m) : new Date(y, m-1, d);
+                dateObj.setHours(0,0,0,0);
+                
+                current = { time: match[1] + ' ' + match[2], timestamp: dateObj, sender: match[3], text: match[4] };
+            } else if (current) {
+                current.text += '<br>' + line;
+            }
+        });
+        if (current) parsedMessages.push(current);
+        
+        // מציאת התאריך הראשון והאחרון התקינים (כפי שהוגדר באפיון)
+        const validDates = parsedMessages.map(m => m.timestamp).filter(d => !isNaN(d));
+        if (validDates.length > 0) {
+            const formatDate = (d) => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+            document.getElementById('startDate').value = formatDate(validDates[0]);
+            document.getElementById('endDate').value = formatDate(validDates[validDates.length - 1]);
+        }
+        
+        let names = new Set(parsedMessages.map(m => m.sender));
+        let select = document.getElementById('myName');
+        select.innerHTML = '';
+        names.forEach(n => select.innerHTML += `<option value="${n}">${n}</option>`);
+        
+        document.getElementById('settings').style.display = 'block';
+        renderChat();
+    }
+
+    function renderChat() {
+        const chatDiv = document.getElementById('chat-container'); chatDiv.innerHTML = '';
+        const my = document.getElementById('myName').value;
+        const alias = document.getElementById('otherAlias').value.trim();
+        const phone = document.getElementById('otherPhone').value.trim();
+        
+        let start = new Date(document.getElementById('startDate').value); start.setHours(0,0,0,0);
+        let end = new Date(document.getElementById('endDate').value); end.setHours(23,59,59,999);
+
+        let sDate = document.getElementById('startDate').value.split('-').reverse().join('/');
+        let eDate = document.getElementById('endDate').value.split('-').reverse().join('/');
+        let identifier = phone || alias;
+        
+        let footerText = "התכתבות";
+        if (identifier) footerText += ` עם ${identifier}`;
+        footerText += ` בין התאריכים: ${sDate} - ${eDate}`;
+        
+        document.getElementById('printFooter').innerText = footerText;
+
+        parsedMessages.forEach(msg => {
+            if (msg.timestamp >= start && msg.timestamp <= end) {
+                const isMe = (msg.sender.trim() === my.trim());
+                let txt = msg.text;
+                
+                // החלפת שמות הקבצים בטקסט לתמונות בפועל
+                for (let f in mediaUrls) {
+                    if (txt.includes(f)) {
+                        txt += `<br><img src="${mediaUrls[f]}" class="media-attachment">`;
+                    }
+                }
+                
+                chatDiv.innerHTML += `
+                    <div class="message ${isMe ? 'msg-me' : 'msg-other'}">
+                        ${!isMe ? `<div class="sender">${alias || msg.sender}</div>` : ''}
+                        <div>${txt}</div>
+                        <span class="time">${msg.time}</span>
+                    </div>`;
+            }
+        });
+    }
+</script>
+</body>
+</html>
