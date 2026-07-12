@@ -325,10 +325,8 @@
     // אתחול המערכת ושילוב טכנולוגיית ה-PWA
     // =========================================
     window.onload = async () => {
-        // מפעיל את כפתור בחירת הקבצים הרגיל
         App.init();
 
-        // 1. רושם את ה-Service Worker מאחורי הקלעים
         if ('serviceWorker' in navigator) {
             try {
                 await navigator.serviceWorker.register('sw.js');
@@ -338,24 +336,28 @@
             }
         }
 
-        // 2. בדיקה: האם נכנסנו הרגע דרך שיתוף קובץ מהוואטסאפ?
         if ('caches' in window) {
             try {
                 const cache = await caches.open('shared-file-cache');
                 const response = await cache.match('/shared-file');
                 
                 if (response) {
-                    // מצאנו קובץ בזיכרון! לוקחים אותו, מוחקים מהזיכרון ומפעילים את האפליקציה
-                    const blob = await response.blob();
-                    const file = new File([blob], "Shared_WhatsApp_Chat.zip", { type: "application/zip" });
-                    await cache.delete('/shared-file');
+                    // 1. שולפים את השם המקורי ששמרנו בפתק (Header)
+                    const encodedName = response.headers.get('X-Original-Name');
+                    const originalName = encodedName ? decodeURIComponent(encodedName) : "WhatsApp_Chat.zip";
                     
+                    // 2. יוצרים את הקובץ מחדש עם השם המדויק שהגיע מהטלפון!
+                    const blob = await response.blob();
+                    const file = new File([blob], originalName, { type: "application/zip" });
+                    
+                    await cache.delete('/shared-file');
                     App.handleSharedFile(file);
                 }
             } catch (err) {
                 console.error('Error fetching shared file:', err);
             }
         }
+    };
     };
 
 </script>
