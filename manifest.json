@@ -5,11 +5,11 @@
   "display": "standalone",
   "background_color": "#efeae2",
   "theme_color": "#008069",
-  "icons": [
+"icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/314/314369.png",
+      "src": "./logo.svg",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/svg+xml"
     }
   ],
   "share_target": {
