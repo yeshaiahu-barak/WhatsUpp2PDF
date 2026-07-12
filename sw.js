@@ -6,19 +6,20 @@ self.addEventListener('activate', event => {
     clients.claim();
 });
 
-// מאזין לבקשות שנכנסות לאפליקציה (כמו פעולת שיתוף מהטלפון)
 self.addEventListener('fetch', event => {
-    // מזהה שמדובר בשיתוף קובץ מתוך אנדרואיד (בקשת POST ל-index.html)
     if (event.request.method === 'POST' && event.request.url.includes('index.html')) {
         event.respondWith((async () => {
             const formData = await event.request.formData();
-            const file = formData.get('file'); // תופס את קובץ ה-ZIP
+            const file = formData.get('file'); 
             
-            // שומר את הקובץ בזיכרון המטמון הזמני של הדפדפן
+            // שומרים את השם המקורי של הקובץ בתוך כותרות התשובה (Headers)
+            // משתמשים ב-encodeURIComponent כדי ששמות בעברית יעברו בצורה תקינה
+            const headers = new Headers();
+            headers.append('X-Original-Name', encodeURIComponent(file.name || 'WhatsApp_Chat.zip'));
+            
             const cache = await caches.open('shared-file-cache');
-            await cache.put('/shared-file', new Response(file));
+            await cache.put('/shared-file', new Response(file, { headers: headers }));
             
-            // מפנה את המשתמש לעמוד הראשי (GET רגיל) כדי לעקוף את חסימת ה-POST ב-GitHub
             return Response.redirect('./index.html', 303);
         })());
     }
