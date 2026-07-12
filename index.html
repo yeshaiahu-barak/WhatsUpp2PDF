@@ -102,7 +102,6 @@
             const file = event.target.files[0];
             if (!file) return;
 
-            // שמירת שם הקובץ ושינוי קבוע של כותרת האתר כדי שההדפסה תתפוס אותו תמיד
             this.State.originalFileName = file.name.replace(/\.[^/.]+$/, "");
             document.title = this.State.originalFileName;
 
@@ -203,14 +202,25 @@
 
             this.updateDocumentHeader(alias, phone, start, end);
 
+            // הפתרון לתמונות הכפולות: זיכרון זמני למעקב אחרי תמונות שכבר צוירו
+            let usedMedia = new Set();
+
             this.State.messages.forEach(msg => {
                 if (msg.timestamp >= start && msg.timestamp <= end) {
                     const isMe = (msg.sender === myName.trim());
                     let txt = msg.text;
                     
                     for (let fileName in this.State.mediaUrls) {
-                        if (txt.includes(fileName)) {
+                        // אם שם הקובץ בטקסט ועוד לא השתמשנו בתמונה הזו
+                        if (txt.includes(fileName) && !usedMedia.has(fileName)) {
+                            // מחיקת שם הקובץ (הטקסט) מההודעה כדי שהתצוגה תהיה נקייה
+                            txt = txt.replace(fileName, '');
+                            
+                            // הזרקת התמונה לטקסט
                             txt += `<br><img src="${this.State.mediaUrls[fileName]}" class="media-attachment">`;
+                            
+                            // סימון התמונה כ"משומשת" כדי שלא תצויר שוב בציטוטים עתידיים
+                            usedMedia.add(fileName);
                         }
                     }
                     
@@ -242,9 +252,6 @@
         }
     };
 
-    // =========================================
-    // אתחול המערכת ושילוב שיתוף קבצים (PWA)
-    // =========================================
     window.onload = async () => {
         App.init();
 
@@ -263,7 +270,6 @@
                 const response = await cache.match('/shared-file');
                 
                 if (response) {
-                    // הגנה: ניסיון לחלץ את שם הקובץ המקורי, אם נכשל - משתמש בשם ברירת מחדל
                     let originalName = "WhatsApp_Chat.zip";
                     try {
                         const encodedName = response.headers.get('X-Original-Name');
@@ -279,7 +285,6 @@
                     
                     await cache.delete('/shared-file');
                     
-                    // מעביר את הקובץ ישירות לאפליקציה
                     App.handleSharedFile(file);
                 }
             } catch (err) {
